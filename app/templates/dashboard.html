@@ -1,0 +1,283 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    /* --- CORREÇÃO DO CSS --- */
+    /* Em vez de pintar a linha (tr), pintamos as células (td) dentro dela. 
+       Isso vence a especificidade do Bootstrap. */
+    
+    .table tbody tr.destaque-azul td {
+        background-color: #d1ecf1 !important; /* Azul claro suave FIXO */
+        color: #0c5460 !important;           /* Texto azul escuro */
+        font-weight: 700 !important;         /* Negrito */
+        border-bottom: 1px solid #bee5eb;    /* Borda sutil para separar */
+    }
+    
+    /* Opcional: Quando passar o mouse, fica um pouquinho mais escuro para dar feedback */
+    .table-hover tbody tr.destaque-azul:hover td {
+        background-color: #b5e2e9 !important;
+    }
+</style>
+
+<div class="container-fluid px-4 py-4">
+    
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-4 gap-3">
+        <div>
+            <h2 class="fw-bold text-dark mb-0 text-center text-md-start">{{ unidade_titulo }}</h2>
+            <p class="text-muted mb-0 text-center text-md-start" data-lang="menu_tabela">Detalhamento (Tabela)</p>
+        </div>
+        
+        <div class="d-flex gap-2 w-100 w-md-auto justify-content-center justify-content-md-end">
+            {% if current_user.unidade_acesso == 'Todas' %}
+            <a href="{{ url_for('upload') }}" class="btn btn-outline-secondary d-flex align-items-center">
+                <i class="bi bi-cloud-upload me-2"></i> <span data-lang="importar">Importar</span>
+            </a>
+            {% endif %}
+
+            <div class="dropdown">
+                <button class="btn btn-primary dropdown-toggle fw-bold d-flex align-items-center" type="button" data-bs-toggle="dropdown">
+                    <i class="bi bi-calendar3 me-2"></i> {{ mes_ativo|upper }}
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow">
+                    <li><a class="dropdown-item {{ 'active' if mes_ativo == 'total' }}" href="{{ url_for('dashboard', unidade=unidade_ativa, mes='total') }}">ACUMULADO KI (TOTAL)</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    
+                    {% set meses_ki = [
+                        ('abr', 'ABR (Início KI)'),
+                        ('mai', 'MAI'),
+                        ('jun', 'JUN'),
+                        ('jul', 'JUL'),
+                        ('ago', 'AGO'),
+                        ('set', 'SET (Fechamento H1)'),
+                        ('out', 'OUT'),
+                        ('nov', 'NOV'),
+                        ('dez', 'DEZ'),
+                        ('jan', 'JAN'),
+                        ('fev', 'FEV'),
+                        ('mar', 'MAR (Fechamento KI)')
+                    ] %}
+                    
+                    {% for m_id, m_nome in meses_ki %}
+                    <li><a class="dropdown-item {{ 'active' if mes_ativo == m_id }}" href="{{ url_for('dashboard', unidade=unidade_ativa, mes=m_id) }}">{{ m_nome }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-md-4">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-primary">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="text-uppercase fw-bold text-muted mb-0" data-lang="faturamento">Faturamento Net</h6>
+                        <i class="bi bi-cash-coin text-primary fs-5"></i>
+                    </div>
+                    <div class="row align-items-end">
+                        <div class="col-6">
+                            <small class="text-muted d-block" data-lang="orcado">ORÇADO</small>
+                            <h5 class="fw-bold text-dark mb-0">R$ {{ "{:,.0f}".format(fat_net_o).replace(',','.') }}</h5>
+                        </div>
+                        <div class="col-6 border-start">
+                            <small class="text-muted d-block ps-2" data-lang="real">REAL</small>
+                            <h5 class="fw-bold {{ 'text-success' if fat_net_r >= fat_net_o else 'text-danger' }} mb-0 ps-2">
+                                R$ {{ "{:,.0f}".format(fat_net_r).replace(',','.') }}
+                            </h5>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center">
+                        <span class="text-muted small" data-lang="atingimento">Atingimento:</span>
+                        {% set ating_fat = (fat_net_r / fat_net_o * 100) if fat_net_o else 0 %}
+                        <span class="badge {{ 'bg-success' if ating_fat >= 100 else 'bg-danger' }} rounded-pill">
+                            {{ "{:,.1f}%".format(ating_fat).replace('.', ',') }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-success">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="text-uppercase fw-bold text-muted mb-0" data-lang="lucro_bruto">Lucro Bruto</h6>
+                        <i class="bi bi-wallet2 text-success fs-5"></i>
+                    </div>
+                    <div class="row align-items-end">
+                        <div class="col-6">
+                            <small class="text-muted d-block">ORÇ ({{ "{:.1f}%".format(margem_o) }})</small>
+                            <h5 class="fw-bold text-dark mb-0">R$ {{ "{:,.0f}".format(lucro_gross_o).replace(',','.') }}</h5>
+                        </div>
+                        <div class="col-6 border-start">
+                            <small class="text-muted d-block ps-2">REAL ({{ "{:.1f}%".format(margem_r) }})</small>
+                            <h5 class="fw-bold {{ 'text-success' if lucro_gross_r >= lucro_gross_o else 'text-danger' }} mb-0 ps-2">
+                                R$ {{ "{:,.0f}".format(lucro_gross_r).replace(',','.') }}
+                            </h5>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center">
+                        <span class="text-muted small" data-lang="variacao">Variação:</span>
+                        <span class="badge {{ 'bg-success' if lucro_gross_r >= lucro_gross_o else 'bg-danger' }} rounded-pill">
+                            {{ "{:+,.1f}%".format(((lucro_gross_r/lucro_gross_o)-1)*100) if lucro_gross_o else "0.0%" }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="card border-0 shadow-sm h-100 border-start border-4 border-warning">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="text-uppercase fw-bold text-muted mb-0" data-lang="ros">Resultado (ROS)</h6>
+                        <i class="bi bi-piggy-bank text-warning fs-5"></i>
+                    </div>
+                    <div class="row align-items-end">
+                        <div class="col-6">
+                            <small class="text-muted d-block">ORÇ ({{ "{:.1f}%".format(ros_per_o) }})</small>
+                            <h5 class="fw-bold text-dark mb-0">R$ {{ "{:,.0f}".format(ros_val_o).replace(',','.') }}</h5>
+                        </div>
+                        <div class="col-6 border-start">
+                            <small class="text-muted d-block ps-2">REAL ({{ "{:.1f}%".format(ros_per_r) }})</small>
+                            <h5 class="fw-bold {{ 'text-success' if ros_val_r >= ros_val_o else 'text-danger' }} mb-0 ps-2">
+                                R$ {{ "{:,.0f}".format(ros_val_r).replace(',','.') }}
+                            </h5>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center">
+                        <span class="text-muted small" data-lang="status">Status:</span>
+                        {% if ros_val_r >= ros_val_o %}
+                            <span class="badge bg-success rounded-pill" data-lang="acima_budget">ACIMA DO BUDGET</span>
+                        {% else %}
+                            <span class="badge bg-danger rounded-pill" data-lang="abaixo_budget">ABAIXO DO BUDGET</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-5">
+        <div class="card-header bg-white py-3">
+            <h6 class="fw-bold mb-0" data-lang="detalhe_unidade">Detalhamento por Conta Contábil</h6>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 text-nowrap small" id="tree-table">
+                <thead class="table-light text-uppercase">
+                    <tr>
+                        <th data-lang="conta_contabil">C. Contábil</th>
+                        <th data-lang="nivel_desc">Nível / Descrição</th>
+                        <th class="text-end" data-lang="orcado">Orçado</th>
+                        <th class="text-end" data-lang="real">Real</th>
+                        <th class="text-end" data-lang="diferenca">Diferença</th>
+                        <th class="text-end" data-lang="var_pct">Var %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set destaques = ['10', '15', '20', '30.01', '30.02', '30.03', '45', '55'] %}
+                    
+                    {% for row in dados %}
+                    
+                    {% set eh_destaque = row.obj.codigo_contabil|string|trim in destaques %}
+                    
+                    {% set codigo = row.obj.codigo_contabil|string|trim %}
+                    {% set is_receita = codigo.startswith('10') or codigo.startswith('15') or codigo.startswith('61') %}
+                    
+                    {% if is_receita %}
+                        {% set cor_farol = 'text-success' if row.diff >= 0 else 'text-danger' %}
+                    {% else %}
+                        {% set cor_farol = 'text-danger' if row.diff > 0 else 'text-success' %}
+                    {% endif %}
+
+                    <tr data-id="{{ row.clean_id }}" 
+                        data-parent="{{ row.parent_id }}"
+                        class="{% if eh_destaque %}destaque-azul{% elif row.is_parent or row.depth == 0 %}table-light fw-bold{% endif %}"
+                        style="{{ 'display:none;' if row.depth > 0 else '' }}">
+                        
+                        <td class="{{ 'text-muted' if not eh_destaque else '' }}">
+                            {{ row.obj.codigo_contabil }}
+                        </td>
+                        
+                        <td style="padding-left: {{ row.depth * 20 }}px; min-width: 250px;">
+                            {% if row.is_parent %}
+                                <i class="bi bi-plus-square me-1 text-primary toggle-btn" style="cursor: pointer;"></i>
+                            {% endif %}
+                            {{ row.nivel }} {{ row.descricao }}
+                        </td>
+                        
+                        <td class="text-end">
+                            {% if row.is_percent %}
+                                {{ "{:.1f}%".format(row.v_o * 100).replace('.', ',') }}
+                            {% else %}
+                                R$ {{ "{:,.0f}".format(row.v_o).replace(',','.') }}
+                            {% endif %}
+                        </td>
+                        
+                        <td class="text-end">
+                            {% if row.is_percent %}
+                                {{ "{:.1f}%".format(row.v_r * 100).replace('.', ',') }}
+                            {% else %}
+                                R$ {{ "{:,.0f}".format(row.v_r).replace(',','.') }}
+                            {% endif %}
+                        </td>
+                        
+                        <td class="text-end fw-bold {{ cor_farol }}">
+                            {% if row.is_percent %}
+                                {{ "{:+.1f}%".format(row.diff * 100).replace('.', ',') }}
+                            {% else %}
+                                R$ {{ "{:,.0f}".format(row.diff).replace(',','.') }}
+                            {% endif %}
+                        </td>
+
+                        <td class="text-end fw-bold {{ cor_farol }}">
+                            {{ "{:+,.1f}%".format(row.diff_per).replace('.', ',') }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const toggles = document.querySelectorAll('.toggle-btn');
+        toggles.forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const tr = this.closest('tr');
+                const rowId = tr.getAttribute('data-id');
+                const isExpanded = this.classList.contains('bi-dash-square');
+                
+                if (isExpanded) {
+                    this.classList.replace('bi-dash-square', 'bi-plus-square');
+                    toggleChildren(rowId, false);
+                } else {
+                    this.classList.replace('bi-plus-square', 'bi-dash-square');
+                    toggleChildren(rowId, true);
+                }
+            });
+        });
+
+        function toggleChildren(parentId, shouldShow) {
+            const children = document.querySelectorAll(`tr[data-parent="${parentId}"]`);
+            children.forEach(child => {
+                if (shouldShow) {
+                    child.style.display = 'table-row';
+                    const icon = child.querySelector('.bi-dash-square');
+                    if (icon) {
+                        const childId = child.getAttribute('data-id');
+                        toggleChildren(childId, true);
+                    }
+                } else {
+                    child.style.display = 'none';
+                    const childId = child.getAttribute('data-id');
+                    toggleChildren(childId, false);
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

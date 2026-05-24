@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-4 gap-3">
+        <div>
+            <h2 class="fw-bold text-dark mb-0 text-center text-md-start" data-lang="menu_bridge">Bridge Analysis</h2>
+            <p class="text-muted mb-0 text-center text-md-start">
+                Análise detalhada de desvios entre Orçado x Real - {{ unidade_titulo }}
+            </p>
+        </div>
+
+        <div class="dropdown w-100 w-md-auto d-flex justify-content-center justify-content-md-end">
+            <button class="btn btn-outline-primary dropdown-toggle fw-bold d-flex align-items-center" type="button" data-bs-toggle="dropdown">
+                <i class="bi bi-calendar3 me-2"></i> {{ mes_ativo|upper }}
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow">
+                <li><a class="dropdown-item {{ 'active' if mes_ativo == 'total' }}" href="{{ url_for('dashboard_executivo', unidade=unidade_ativa, mes='total') }}">ACUMULADO KI (TOTAL)</a></li>
+                <li><hr class="dropdown-divider"></li>
+                
+                {% set meses_ki = [
+                    ('abr', 'ABR 4日'),
+                    ('mai', 'MAI 5日'),
+                    ('jun', 'JUN 6日'),
+                    ('jul', 'JUL 7日'),
+                    ('ago', 'AGO 8日'),
+                    ('set', 'SET 9日'),
+                    ('out', 'OUT 10日'),
+                    ('nov', 'NOV 11日'),
+                    ('dez', 'DEZ 12日'),
+                    ('jan', 'JAN 1日'),
+                    ('fev', 'FEV 2日'),
+                    ('mar', 'MAR 3日')
+                ] %}
+                
+                {% for m_id, m_nome in meses_ki %}
+                <li><a class="dropdown-item {{ 'active' if mes_ativo == m_id }}" href="{{ url_for('dashboard_executivo', unidade=unidade_ativa, mes=m_id) }}">{{ m_nome }}</a></li>
+                {% endfor %}
+                
+            </ul>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-0 p-md-2">
+            {{ graph_fat|safe }}
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-5">
+        <div class="card-body p-0 p-md-2">
+            {{ graph_lucro|safe }}
+        </div>
+    </div>
+
+</div>
+{% endblock %}

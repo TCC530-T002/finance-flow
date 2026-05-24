@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinFlow | Verificação de Segurança</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}?v=1.0.1">
+    
+    <style>
+        body, html {
+            height: 100%;
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+
+        /* 1. FUNDO CORPORATIVO (Igual ao Login) */
+        .bg-corporate {
+            background-image: url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=2070&auto=format&fit=crop');
+            height: 100%;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-size: cover;
+            position: relative;
+        }
+
+        .bg-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.8) 100%);
+        }
+
+        /* 2. CARTÃO DE VIDRO */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            padding: 3rem;
+            width: 100%;
+            max-width: 400px;
+            color: white;
+            text-align: center;
+            animation: fadeInUp 0.6s ease-out forwards;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 3. CAMPO DE CÓDIGO ESTILIZADO */
+        .token-input {
+            background: rgba(0, 0, 0, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: #fff;
+            font-size: 2rem; /* Números grandes */
+            letter-spacing: 0.5rem; /* Espaçamento estilo bancário */
+            text-align: center;
+            border-radius: 12px;
+            padding: 10px;
+            width: 100%;
+            font-weight: 700;
+            transition: all 0.3s;
+        }
+
+        .token-input:focus {
+            background: rgba(0, 0, 0, 0.4);
+            border-color: #3b82f6;
+            outline: none;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        }
+
+        .token-input::placeholder {
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 1rem;
+            letter-spacing: normal;
+            font-weight: 400;
+            vertical-align: middle;
+            line-height: 3rem;
+        }
+
+        /* Botão */
+        .btn-verify {
+            background: #3b82f6;
+            border: none;
+            padding: 0.8rem;
+            font-weight: 600;
+            border-radius: 8px;
+            width: 100%;
+            margin-top: 1.5rem;
+            transition: all 0.3s;
+        }
+
+        .btn-verify:hover {
+            background: #2563eb;
+            transform: translateY(-2px);
+        }
+
+        .icon-shield {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            background: -webkit-linear-gradient(45deg, #3b82f6, #60a5fa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-corporate">
+        <div class="bg-overlay"></div>
+        
+        <div class="container h-100 d-flex justify-content-center align-items-center">
+            
+            <div class="glass-card">
+                <i class="bi bi-shield-lock-fill icon-shield"></i>
+                
+                <h3 class="fw-bold mb-1">Verificação em 2 Etapas</h3>
+                <p class="text-white-50 small mb-4">Protegendo o acesso financeiro da empresa.</p>
+
+                {% with messages = get_flashed_messages() %}
+                    {% if messages %}
+                        {% for message in messages %}
+                        <div class="alert alert-danger py-2 small bg-danger bg-opacity-75 text-white border-0 fade show">
+                            <i class="bi bi-exclamation-triangle me-1"></i> {{ message }}
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="token" class="form-label small text-uppercase text-white-50 fw-bold">
+                            Digite o código do Authenticator
+                        </label>
+                        <input type="text" 
+                               class="token-input" 
+                               id="token" 
+                               name="token" 
+                               maxlength="6" 
+                               placeholder="000 000" 
+                               autocomplete="off" 
+                               inputmode="numeric" 
+                               pattern="[0-9]*"
+                               required 
+                               autofocus>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-verify">
+                        VALIDAR ACESSO <i class="bi bi-check-lg ms-2"></i>
+                    </button>
+                </form>
+
+                <div class="mt-4 pt-3 border-top border-secondary border-opacity-25">
+                    <a href="{{ url_for('logout') }}" class="text-white-50 small text-decoration-none hover-white">
+                        <i class="bi bi-arrow-left me-1"></i> Voltar para Login
+                    </a>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const input = document.getElementById('token');
+            
+            // Foca automaticamente
+            input.focus();
+            
+            // Permite apenas números
+            input.addEventListener('input', function(e) {
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-5">
+    
+    <div class="row justify-content-center">
+        <div class="col-lg-5 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-primary text-white border-0 py-3">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-cloud-upload me-2"></i>Importar / Atualizar</h5>
+                </div>
+                <div class="card-body p-4">
+                    <p class="text-muted small mb-4">Selecione o arquivo Excel padrão (Abas "Orçado" e "Real") para substituir os dados existentes.</p>
+
+                    <form method="POST" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label for="unidade" class="form-label fw-bold text-muted">Unidade de Destino</label>
+                            <select class="form-select form-select-lg" id="unidade" name="unidade" required>
+                                <option value="" selected disabled>Escolha uma opção...</option>
+                                <option value="Sumaré">Sumaré (SP)</option>
+                                <option value="Jaboatão">Jaboatão (PE)</option>
+                                <option value="Manaus">Manaus (AM)</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="file" class="form-label fw-bold text-muted">Arquivo Excel (.xlsx)</label>
+                            <input class="form-control" type="file" id="file" name="file" accept=".xlsx" required>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg fw-bold">
+                                Processar Arquivo
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-0 py-3">
+                    <h5 class="fw-bold text-dark mb-0"><i class="bi bi-database-check me-2"></i>Status da Base</h5>
+                </div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush">
+                        
+                        {% for unidade in ['Sumaré', 'Jaboatão', 'Manaus'] %}
+                        {% set qtd = status_dados.get(unidade, 0) %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                            <div>
+                                <h6 class="fw-bold mb-0">{{ unidade }}</h6>
+                                {% if qtd > 0 %}
+                                    <small class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Dados Carregados ({{ qtd }} linhas)</small>
+                                {% else %}
+                                    <small class="text-muted"><i class="bi bi-circle me-1"></i>Base Vazia</small>
+                                {% endif %}
+                            </div>
+                            
+                            <div>
+                                {% if qtd > 0 %}
+                                <a href="{{ url_for('excluir_dados', unidade=unidade) }}" 
+                                   class="btn btn-outline-danger btn-sm"
+                                   onclick="return confirm('Tem certeza que deseja apagar TODOS os dados de {{ unidade }}? Isso não pode ser desfeito.');">
+                                    <i class="bi bi-trash"></i> Limpar
+                                </a>
+                                {% else %}
+                                <button class="btn btn-light btn-sm text-muted" disabled>
+                                    <i class="bi bi-trash"></i> Vazio
+                                </button>
+                                {% endif %}
+                            </div>
+                        </li>
+                        {% endfor %}
+
+                    </ul>
+                </div>
+                <div class="card-footer bg-light border-0 text-center py-3">
+                    <small class="text-muted">A importação de um novo arquivo substitui automaticamente os dados anteriores, não é necessário excluir antes.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+        <div class="position-fixed top-0 end-0 p-3" style="z-index: 11">
+            <div class="toast show align-items-center text-white bg-{{ category }} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body">
+                        {{ message }}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+{% endblock %}

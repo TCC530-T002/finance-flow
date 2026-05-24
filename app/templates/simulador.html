@@ -1,0 +1,746 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-dark"><i class="bi bi-calculator me-2"></i>Simulador de Horas Extras Consolidado</h2>
+            <p class="text-muted">Simule múltiplos setores e veja o resultado em tempo real.</p>
+        </div>
+        {% if current_user.tem_permissao('CONFIG_SIMULADOR') or current_user.tem_permissao('ADMIN') %}
+        <a href="{{ url_for('config_simulador') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-gear-fill me-1"></i>Configurar Dados
+        </a>
+        {% endif %}
+    </div>
+
+    <input type="hidden" id="p_divisor" value="{{ params.divisor_horas }}">
+    <input type="hidden" id="p_encargos" value="{{ params.encargos_percentual }}">
+    <input type="hidden" id="p_dsr_uteis" value="{{ params.dsr_dias_uteis }}">
+    <input type="hidden" id="p_dsr_dsr" value="{{ params.dsr_dias_dsr }}">
+    <input type="hidden" id="p_custo_taxi" value="{{ params.custo_taxi }}">
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            
+            <div class="alert alert-info py-2 small mb-3">
+                <i class="bi bi-info-circle me-1"></i> Preencha os dados de um setor e clique em <b>"Gravar no Resumo"</b> para adicionar à tabela.
+            </div>
+
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-primary text-white fw-bold py-2">
+                    <i class="bi bi-briefcase me-2"></i>1. Tipo de Acordo
+                </div>
+                <div class="card-body p-3 bg-light">
+                    <div class="btn-group w-100 shadow-sm" role="group" aria-label="Tipo de Acordo">
+                        <input type="radio" class="btn-check" name="btnRadioAcordo" id="acordoLSL" value="lsl" autocomplete="off" checked onchange="calcularAtual()">
+                        <label class="btn btn-outline-primary fw-bold" for="acordoLSL">HE LSL</label>
+
+                        <input type="radio" class="btn-check" name="btnRadioAcordo" id="acordoHonda" value="honda" autocomplete="off" onchange="calcularAtual()">
+                        <label class="btn btn-outline-primary fw-bold" for="acordoHonda">HE Honda</label>
+
+                        <input type="radio" class="btn-check" name="btnRadioAcordo" id="acordoWakugai" value="wakugai" autocomplete="off" onchange="calcularAtual()">
+                        <label class="btn btn-outline-primary fw-bold" for="acordoWakugai">HE Wakugai</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-success text-white fw-bold py-2">
+                    <i class="bi bi-box-seam me-2"></i>2. Produção (Receita)
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-2">
+                        <div class="col-md-8">
+                            <label class="form-label fw-bold small text-muted mb-0">ATIVIDADE</label>
+                            <select id="selectAtividade" class="form-select form-select-sm" onchange="calcularAtual()">
+                                <option value="0" data-valor="0">Selecione...</option>
+                                {% for a in atividades %}
+                                <option value="{{ a.id }}" data-valor="{{ a.valor_unitario }}">{{ a.nome }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted mb-0">VOLUME</label>
+                            <input type="number" class="form-control form-control-sm" id="volume" value="0" oninput="calcularAtual()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-dark text-white fw-bold py-2">
+                    <i class="bi bi-calendar-event me-2"></i>3. Configuração do Dia
+                </div>
+                <div class="card-body p-3 bg-light">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-6">
+                            <label class="fw-bold small text-muted mb-0">TIPO DE DIA</label>
+                            <select id="tipoDia" class="form-select form-select-sm" onchange="calcularAtual()">
+                                <option value="50">Dia Semana (50%)</option>
+                                <option value="100">Sábado / Domingo / Feriado (100%)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="fw-bold small text-muted mb-0">USAR TÁXI?</label>
+                            <div class="form-check form-switch mt-1">
+                                <input class="form-check-input" type="checkbox" id="checkTaxi" onchange="calcularAtual()">
+                                <label class="form-check-label small" for="checkTaxi">Sim</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="fw-bold small text-muted mb-0">QUANTIDADE TÁXIS</label>
+                            <input type="number" id="qtdTaxi" class="form-control form-control-sm" value="0" disabled oninput="calcularAtual()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-danger text-white fw-bold py-2">
+                    <i class="bi bi-people me-2"></i>4. Equipe (Mão de Obra)
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col-md-5">
+                            <label class="small fw-bold text-muted mb-0">CARGO</label>
+                            <select id="selectCargo" class="form-select form-select-sm">
+                                {% for c in cargos %}
+                                <option value="{{ c.id }}" data-salario="{{ c.salario_base }}">{{ c.nome }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small fw-bold text-muted mb-0">PESSOAS</label>
+                            <input type="number" id="inputQtd" class="form-control form-control-sm" value="1">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small fw-bold text-muted mb-0">HORAS</label>
+                            <input type="number" id="inputHoras" class="form-control form-control-sm" value="0">
+                        </div>
+                        <div class="col-md-1">
+                            <button class="btn btn-success btn-sm w-100" onclick="adicionarPessoa()"><i class="bi bi-plus-lg"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive bg-white border rounded">
+                        <table class="table table-sm table-striped mb-0 text-center small" id="tabelaEquipe">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-start ps-3">Cargo</th>
+                                    <th>Pessoas</th>
+                                    <th>Horas</th>
+                                    <th class="text-end pe-3">Custo Base</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                        <div class="p-2 text-center text-muted small" id="msgVazio">Nenhum cargo adicionado</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100 bg-light sticky-top" style="top: 20px; z-index: 1;">
+                <div class="card-body p-4 d-flex flex-column">
+                    <h6 class="text-muted text-uppercase fw-bold mb-3 text-center">Prévia do Setor Atual</h6>
+
+                    <div id="card-resultado" class="card border-0 shadow-sm mb-3 text-center">
+                        <div class="card-body py-3">
+                            <small class="text-uppercase fw-bold mb-1 d-block text-muted">RESULTADO PARCIAL</small>
+                            <h2 class="fw-bold mb-0" id="val-resultado">R$ 0,00</h2>
+                            <span class="badge bg-secondary rounded-pill mt-2 px-3" id="badge-pct">0.0%</span>
+                        </div>
+                    </div>
+
+                    <ul class="list-group list-group-flush small bg-transparent mb-4">
+                        <li class="list-group-item bg-transparent d-flex justify-content-between py-1 border-0 border-bottom border-secondary border-opacity-10 mb-2">
+                            <span class="fw-bold text-success">Receita Produção:</span> <strong class="text-success" id="res-receita">R$ 0,00</strong>
+                        </li>
+                        <li class="list-group-item bg-transparent d-flex justify-content-between py-1 border-0" id="linha-repasse" style="display: none;">
+                            <span class="fw-bold text-primary" id="label-repasse">Receita Repasse:</span> <strong class="text-primary" id="res-repasse">R$ 0,00</strong>
+                        </li>
+                        <li class="list-group-item bg-transparent d-flex justify-content-between py-1 border-0 border-bottom border-secondary border-opacity-10 mb-2" id="linha-rec-total" style="display: none;">
+                            <span class="fw-bold text-success">Receita Total:</span> <strong class="text-success" id="res-rec-total">R$ 0,00</strong>
+                        </li>
+
+                        <li class="list-group-item bg-transparent d-flex justify-content-between py-1 border-0">
+                            <span class="text-muted">Despesa Horas Extras:</span> <span id="res-he-base">R$ 0,00</span>
+                        </li>
+                        <li class="list-group-item bg-transparent d-flex justify-content-between py-1 border-0">
+                            <span class="text-muted">DSR:</span> <span id="res-dsr">R$ 0,00</span>
+                        </li>
+                        <li class="list-group-item bg-transparent d-flex justify-content-between py-1 border-0">
+                            <span class="text-muted">Encargos:</span> <span id="res-encargos">R$ 0,00</span>
+                        </li>
+                        <li class="list-group-item bg-transparent d-flex justify-content-between py-1 border-0">
+                            <span class="text-muted">Trasporte (Táxi):</span> <span class="text-danger" id="res-taxi">R$ 0,00</span>
+                        </li>
+                        <li class="list-group-item bg-transparent d-flex justify-content-between py-2 border-0 border-top border-secondary border-opacity-10 mt-2">
+                            <span class="fw-bold text-danger">Custo Total:</span> <strong class="text-danger" id="res-custo-total">R$ 0,00</strong>
+                        </li>
+                    </ul>
+
+                    <div class="mt-auto">
+                        <button class="btn btn-primary w-100 py-2 fw-bold shadow-sm" onclick="gravarSimulacao()">
+                            <i class="bi bi-plus-circle-fill me-2"></i>GRAVAR NO RESUMO
+                        </button>
+                        <div class="text-center mt-2">
+                            <small class="text-muted" style="font-size: 0.7rem;">Clique para adicionar este setor ao cálculo na tabela abaixo.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-5">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-table me-2 text-primary"></i>Resumo Consolidado dos Setores</span>
+                    <div>
+                        <button class="btn btn-sm btn-success me-2" onclick="abrirModalSalvar()"><i class="bi bi-save me-1"></i>Salvar Cenário (PDCA)</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="limparTudo()"><i class="bi bi-trash me-1"></i>Limpar Tudo</button>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" id="tabelaResumo">
+                            <thead class="table-light text-secondary small text-uppercase">
+                                <tr>
+                                    <th class="ps-4">Atividade / Setor</th>
+                                    <th class="text-center">Volume</th>
+                                    <th class="text-center">Pessoas</th>
+                                    <th class="text-end">Receita</th>
+                                    <th class="text-end">Custo Total</th>
+                                    <th class="text-end">Lucro (R$)</th>
+                                    <th class="text-center">Margem (%)</th>
+                                    <th class="text-center">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                            <tfoot class="table-light fw-bold" id="tabelaFooter" style="display: none;">
+                                <tr class="border-top border-2 border-secondary">
+                                    <td class="ps-4">TOTAL CONSOLIDADO</td>
+                                    <td class="text-center" id="total-vol">-</td>
+                                    <td class="text-center" id="total-pessoas">0</td>
+                                    <td class="text-end text-success" id="total-receita">R$ 0,00</td>
+                                    <td class="text-end text-danger" id="total-custo">R$ 0,00</td>
+                                    <td class="text-end" id="total-lucro">R$ 0,00</td>
+                                    <td class="text-center" id="total-margem">0.0%</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        
+                        <div id="msgTabelaVazia" class="text-center py-5 text-muted">
+                            <i class="bi bi-clipboard-data display-4 d-block mb-3 opacity-25"></i>
+                            Nenhuma simulação gravada. Calcule um setor acima e clique em "Gravar".
+                        </div>
+                    </div>
+
+                    <div id="area-alertas" class="px-3 pb-3 pt-2"></div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-12">
+            <div id="alert-resultado-geral" class="text-center py-3 fs-5 fw-bold rounded shadow-sm border" style="display: none;">
+                </div>
+        </div>
+    </div>
+
+    <div class="row mt-2">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-bold">
+                    <i class="bi bi-bar-chart-steps me-2 text-primary"></i>Resultado Financeiro Global (Bridge)
+                </div>
+                <div class="card-body">
+                    <div id="chart-waterfall" style="height: 400px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalSalvarCenario" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title"><i class="bi bi-floppy-fill me-2"></i>Salvar Cenário</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted mb-3">Dê um nome para esta simulação para poder comparar o Realizado com o Planejado depois ().</p>
+        <label class="form-label fw-bold small">Nome do Cenário</label>
+        <input type="text" id="inputNomeCenario" class="form-control" placeholder="Digite um nome...">
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-success btn-sm fw-bold" onclick="confirmarSalvarCenario()">
+            <i class="bi bi-check-lg me-1"></i>Confirmar e Salvar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+    // --- ESTADO DA APLICAÇÃO ---
+    let equipeAtual = [];
+    let simulacoesSalvas = []; 
+
+    // Parametros globais
+    const PARAMS = {
+        divisor: parseFloat(document.getElementById('p_divisor').value),
+        encargos: parseFloat(document.getElementById('p_encargos').value) / 100,
+        dsr_uteis: parseFloat(document.getElementById('p_dsr_uteis').value),
+        dsr_dias: parseFloat(document.getElementById('p_dsr_dsr').value),
+        custo_taxi: parseFloat(document.getElementById('p_custo_taxi').value)
+    };
+
+    document.getElementById('checkTaxi').addEventListener('change', function() {
+        document.getElementById('qtdTaxi').disabled = !this.checked;
+        if(!this.checked) document.getElementById('qtdTaxi').value = 0;
+        calcularAtual();
+    });
+
+    // --- FUNÇÕES DE EQUIPE (SIMULAÇÃO ATUAL) ---
+    function adicionarPessoa() {
+        const select = document.getElementById('selectCargo');
+        const qtd = parseFloat(document.getElementById('inputQtd').value) || 0;
+        const horas = parseFloat(document.getElementById('inputHoras').value) || 0;
+        
+        if (qtd <= 0 || horas <= 0) { alert("Valores inválidos"); return; }
+
+        const cargoNome = select.options[select.selectedIndex].text;
+        const salario = parseFloat(select.options[select.selectedIndex].getAttribute('data-salario')) || 0;
+        const valorHoraBase = salario / PARAMS.divisor;
+
+        equipeAtual.push({
+            cargo: cargoNome,
+            qtd: qtd,
+            horas: horas,
+            valorHoraBase: valorHoraBase 
+        });
+
+        renderizarEquipeAtual();
+    }
+
+    function removerPessoa(index) {
+        equipeAtual.splice(index, 1);
+        renderizarEquipeAtual();
+    }
+
+    function renderizarEquipeAtual() {
+        const tbody = document.querySelector('#tabelaEquipe tbody');
+        tbody.innerHTML = '';
+        
+        const tipoDia = parseFloat(document.getElementById('tipoDia').value);
+        const fator = (tipoDia === 100) ? 2.0 : 1.5;
+
+        if (equipeAtual.length > 0) {
+            document.getElementById('msgVazio').style.display = 'none';
+            equipeAtual.forEach((item, index) => {
+                const custoPreview = item.valorHoraBase * fator * item.qtd * item.horas;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-start ps-3 fw-bold">${item.cargo}</td>
+                    <td>${item.qtd}</td>
+                    <td>${item.horas}h</td>
+                    <td class="text-end pe-3 text-muted">R$ ${custoPreview.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
+                    <td><i class="bi bi-x-circle text-muted" style="cursor:pointer" onclick="removerPessoa(${index})"></i></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } else {
+            document.getElementById('msgVazio').style.display = 'block';
+        }
+        calcularAtual();
+    }
+
+    // --- CÁLCULO DA SIMULAÇÃO ATUAL ---
+    function calcularAtual() {
+        const dados = processarCalculo(equipeAtual);
+        atualizarCardResultado(dados);
+    }
+
+    function processarCalculo(listaEquipe) {
+        // Obter o Tipo de Acordo selecionado
+        const tipoAcordo = document.querySelector('input[name="btnRadioAcordo"]:checked').value; // 'lsl', 'honda' ou 'wakugai'
+
+        const selectAtiv = document.getElementById('selectAtividade');
+        const vol = parseFloat(document.getElementById('volume').value) || 0;
+        const vUnit = parseFloat(selectAtiv.options[selectAtiv.selectedIndex].getAttribute('data-valor')) || 0;
+        const nomeAtividade = selectAtiv.options[selectAtiv.selectedIndex].text;
+        
+        // Receita gerada pela produção (peças)
+        const receitaProducao = vol * vUnit;
+
+        const tipoDia = parseFloat(document.getElementById('tipoDia').value);
+        const fatorHE = (tipoDia === 100) ? 2.0 : 1.5;
+        
+        let totalHEBase = 0;
+        let totalAdicional = 0;
+        let totalPessoas = 0;
+        
+        listaEquipe.forEach(i => {
+            const custoHETotal = (i.valorHoraBase * fatorHE) * i.qtd * i.horas;
+            const custoAdicional = (i.valorHoraBase * (fatorHE - 1)) * i.qtd * i.horas;
+            
+            totalHEBase += custoHETotal;
+            totalAdicional += custoAdicional;
+            totalPessoas += i.qtd;
+        });
+
+        // Cálculo do Custo Integral da Operação
+        const valDSR = (totalHEBase / PARAMS.dsr_uteis) * PARAMS.dsr_dias;
+        const baseEncargos = totalHEBase + valDSR;
+        const valEncargos = baseEncargos * PARAMS.encargos;
+        const subtotalMO = baseEncargos + valEncargos;
+
+        let custoTaxiTotal = 0;
+        if (document.getElementById('checkTaxi').checked) {
+            const qtdTaxis = parseFloat(document.getElementById('qtdTaxi').value) || 0;
+            let custoUnitTaxi = PARAMS.custo_taxi;
+            if (tipoDia === 100) custoUnitTaxi = custoUnitTaxi * 1.5;
+            custoTaxiTotal = qtdTaxis * custoUnitTaxi;
+        }
+
+        const custoTotal = subtotalMO + custoTaxiTotal;
+        
+        // --- NOVO: LÓGICA DE FATURAMENTO BASEADO NO TIPO DE ACORDO ---
+        let receitaRepasse = 0;
+        let receitaTotal = receitaProducao;
+        let labelRepasse = "";
+
+        if (tipoAcordo === 'honda') {
+            // Regra Honda: Cliente paga o adicional + DSR do Adic + Encargos do Adic + Taxi
+            const dsrAdicional = (totalAdicional / PARAMS.dsr_uteis) * PARAMS.dsr_dias;
+            const baseEncargosAdicional = totalAdicional + dsrAdicional;
+            const encargosAdicional = baseEncargosAdicional * PARAMS.encargos;
+            
+            receitaRepasse = totalAdicional + dsrAdicional + encargosAdicional + custoTaxiTotal;
+            receitaTotal = receitaProducao + receitaRepasse;
+            labelRepasse = "Repasse Honda (Sub.):";
+        } 
+        else if (tipoAcordo === 'wakugai') {
+            // Regra Wakugai: Cliente paga TODO o custo + 10% de lucro.
+            receitaRepasse = custoTotal * 1.10;
+            receitaTotal = receitaProducao + receitaRepasse; // Soma caso tenha produção declarada, se não, é só o Wakugai
+            labelRepasse = "Repasse Wakugai (+10%):";
+        }
+
+        const resultado = receitaTotal - custoTotal;
+        let margem = (receitaTotal > 0) ? (resultado / receitaTotal) * 100 : (custoTotal > 0 ? -100 : 0);
+
+        return {
+            tipo_acordo: tipoAcordo,
+            label_repasse: labelRepasse,
+            atividade: (nomeAtividade === "Selecione..." ? "N/A" : nomeAtividade),
+            volume: vol,
+            pessoas: totalPessoas,
+            receita_producao: receitaProducao,
+            receita_repasse: receitaRepasse,
+            receita: receitaTotal,
+            he_base: totalHEBase,
+            dsr: valDSR,
+            encargos: valEncargos,
+            taxi: custoTaxiTotal,
+            custoTotal: custoTotal,
+            lucro: resultado,
+            margem: margem,
+            equipe: JSON.parse(JSON.stringify(listaEquipe))
+        };
+    }
+
+    function atualizarCardResultado(d) {
+        const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+        
+        document.getElementById('val-resultado').innerText = fmt.format(d.lucro);
+        const badge = document.getElementById('badge-pct');
+        badge.innerText = d.margem.toFixed(1).replace('.', ',') + '%';
+        const elRes = document.getElementById('val-resultado');
+        if (d.lucro > 0) {
+            elRes.className = "fw-bold mb-0 text-success";
+            badge.className = "badge bg-success bg-opacity-25 text-success rounded-pill mt-2 px-3";
+        } else if (d.lucro < 0) {
+            elRes.className = "fw-bold mb-0 text-danger";
+            badge.className = "badge bg-danger bg-opacity-25 text-danger rounded-pill mt-2 px-3";
+        } else {
+            elRes.className = "fw-bold mb-0 text-dark";
+            badge.className = "badge bg-secondary rounded-pill mt-2 px-3";
+        }
+
+        // --- ATUALIZAÇÃO VISUAL BASEADA NO TIPO DE ACORDO ---
+        document.getElementById('res-receita').innerText = fmt.format(d.receita_producao);
+        
+        if (d.tipo_acordo !== 'lsl' && d.receita_repasse > 0) {
+            document.getElementById('linha-repasse').style.display = 'flex';
+            document.getElementById('label-repasse').innerText = d.label_repasse;
+            document.getElementById('res-repasse').innerText = fmt.format(d.receita_repasse);
+            
+            document.getElementById('linha-rec-total').style.display = 'flex';
+            document.getElementById('res-rec-total').innerText = fmt.format(d.receita);
+        } else {
+            document.getElementById('linha-repasse').style.display = 'none';
+            document.getElementById('linha-rec-total').style.display = 'none';
+        }
+
+        document.getElementById('res-he-base').innerText = fmt.format(d.he_base);
+        document.getElementById('res-dsr').innerText = fmt.format(d.dsr);
+        document.getElementById('res-encargos').innerText = fmt.format(d.encargos);
+        document.getElementById('res-taxi').innerText = fmt.format(d.taxi);
+        document.getElementById('res-custo-total').innerText = fmt.format(d.custoTotal);
+    }
+
+    // --- LÓGICA DE CONSOLIDAÇÃO ---
+    function gravarSimulacao() {
+        const dados = processarCalculo(equipeAtual);
+        if (dados.custoTotal === 0 && dados.receita === 0) {
+            alert("Não há dados para gravar.");
+            return;
+        }
+        
+        // Adiciona uma tag no nome da atividade para ficar visível na tabela final qual foi a modalidade
+        if (dados.tipo_acordo === 'honda') dados.atividade = dados.atividade + " (HE Honda)";
+        if (dados.tipo_acordo === 'wakugai') dados.atividade = dados.atividade + " (Wakugai)";
+
+        simulacoesSalvas.push(dados);
+        limparSimulacaoAtual();
+        atualizarTabelaConsolidada();
+    }
+
+    function limparSimulacaoAtual() {
+        equipeAtual = [];
+        renderizarEquipeAtual();
+        document.getElementById('selectAtividade').value = "0";
+        document.getElementById('volume').value = 0;
+        document.getElementById('qtdTaxi').value = 0;
+        document.getElementById('checkTaxi').checked = false;
+        document.getElementById('acordoLSL').checked = true; // Volta para o padrão LSL
+        calcularAtual(); 
+    }
+
+    function removerSimulacao(index) {
+        simulacoesSalvas.splice(index, 1);
+        atualizarTabelaConsolidada();
+    }
+
+    function limparTudo() {
+        if(confirm("Deseja apagar todo o histórico de simulações?")) {
+            simulacoesSalvas = [];
+            atualizarTabelaConsolidada();
+        }
+    }
+
+    function atualizarTabelaConsolidada() {
+        const tbody = document.querySelector('#tabelaResumo tbody');
+        const footer = document.getElementById('tabelaFooter');
+        const msg = document.getElementById('msgTabelaVazia');
+        const divAlertas = document.getElementById('area-alertas'); 
+        
+        const elSemaforo = document.getElementById('alert-resultado-geral');
+        
+        tbody.innerHTML = '';
+        divAlertas.innerHTML = ''; 
+
+        let accReceita = 0, accHE = 0, accDSR = 0, accEnc = 0, accTaxi = 0, accCusto = 0, accLucro = 0, accPessoas = 0;
+
+        const fmtMoeda = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
+        if (simulacoesSalvas.length > 0) {
+            msg.style.display = 'none';
+            footer.style.display = 'table-header-group';
+
+            simulacoesSalvas.forEach((s, index) => {
+                accReceita += s.receita;
+                accHE += s.he_base;
+                accDSR += s.dsr;
+                accEnc += s.encargos;
+                accTaxi += s.taxi;
+                accCusto += s.custoTotal;
+                accLucro += s.lucro;
+                accPessoas += s.pessoas;
+
+                const tr = document.createElement('tr');
+                const corLucro = s.lucro >= 0 ? 'text-success' : 'text-danger';
+                
+                tr.innerHTML = `
+                    <td class="ps-4 fw-bold text-secondary">${s.atividade}</td>
+                    <td class="text-center">${s.volume}</td>
+                    <td class="text-center">${s.pessoas}</td>
+                    <td class="text-end text-muted">R$ ${s.receita.toLocaleString('pt-BR', fmtMoeda)}</td>
+                    <td class="text-end text-muted">R$ ${s.custoTotal.toLocaleString('pt-BR', fmtMoeda)}</td>
+                    <td class="text-end fw-bold ${corLucro}">R$ ${s.lucro.toLocaleString('pt-BR', fmtMoeda)}</td>
+                    <td class="text-center small">${s.margem.toFixed(1)}%</td>
+                    <td class="text-center"><i class="bi bi-trash text-danger" style="cursor:pointer" onclick="removerSimulacao(${index})"></i></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Atualiza Footer
+            document.getElementById('total-pessoas').innerText = accPessoas;
+            document.getElementById('total-receita').innerText = "R$ " + accReceita.toLocaleString('pt-BR', fmtMoeda);
+            document.getElementById('total-custo').innerText = "R$ " + accCusto.toLocaleString('pt-BR', fmtMoeda);
+            const elLucroTotal = document.getElementById('total-lucro');
+            elLucroTotal.innerText = "R$ " + accLucro.toLocaleString('pt-BR', fmtMoeda);
+            elLucroTotal.className = "text-end fw-bold " + (accLucro >= 0 ? "text-success" : "text-danger");
+            let margemTotal = (accReceita > 0) ? (accLucro / accReceita) * 100 : (accCusto > 0 ? -100 : 0);
+            document.getElementById('total-margem').innerText = margemTotal.toFixed(1) + "%";
+
+            // Alertas Compliance
+            if (accPessoas > 60) {
+                divAlertas.innerHTML += `
+                    <div class="alert alert-warning d-flex align-items-center mb-2" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill fs-4 me-3"></i>
+                        <div><strong>ATENÇÃO (Segurança do Trabalho):</strong><br>Total de ${accPessoas} pessoas. Necessária presença de Téc. Segurança.</div>
+                    </div>`;
+            }
+            if (accPessoas > 100) {
+                divAlertas.innerHTML += `
+                    <div class="alert alert-danger d-flex align-items-center mb-2" role="alert">
+                        <i class="bi bi-hospital-fill fs-4 me-3"></i>
+                        <div><strong>ATENÇÃO (Saúde Ocupacional):</strong><br>Total de ${accPessoas} pessoas. Obrigatória presença de Téc. Enfermagem.</div>
+                    </div>`;
+            }
+
+            // LÓGICA DO SEMÁFORO FINANCEIRO
+            elSemaforo.style.display = 'block';
+            elSemaforo.className = 'text-center py-3 fs-5 fw-bold rounded shadow-sm border';
+
+            if (accLucro > 0) {
+                elSemaforo.classList.add('bg-success', 'text-white');
+                elSemaforo.innerHTML = `<i class="bi bi-check-circle-fill me-2"></i>Hora Extra projetada com ${margemTotal.toFixed(1)}% de lucro`;
+            } 
+            else if (accLucro < 0) {
+                elSemaforo.classList.add('bg-danger', 'text-white');
+                elSemaforo.innerHTML = `<i class="bi bi-x-circle-fill me-2"></i>Hora Extra projetada com ${margemTotal.toFixed(1)}% de prejuízo, rever produção e/ou despesas`;
+            } 
+            else {
+                elSemaforo.classList.add('bg-white', 'text-dark');
+                elSemaforo.innerHTML = `<i class="bi bi-dash-circle me-2"></i>Hora Extra sem lucro ou prejuízo`;
+            }
+
+            drawChart(accReceita, accHE, accDSR, accEnc, accTaxi, accLucro);
+
+        } else {
+            msg.style.display = 'block';
+            footer.style.display = 'none';
+            elSemaforo.style.display = 'none';
+            drawChart(0, 0, 0, 0, 0, 0);
+        }
+    }
+
+    // --- GRÁFICO ---
+    function drawChart(receita, he, dsr, encargos, taxi, resultado) {
+        const corReceita  = "#0d6efd"; 
+        const corDespesa  = "#fd7e14"; 
+        const corLucro    = "#198754"; 
+        const corPrejuizo = "#dc3545"; 
+        const corResultado = resultado >= 0 ? corLucro : corPrejuizo;
+
+        let coresBarras = [corReceita, corDespesa, corDespesa, corDespesa, corDespesa, corResultado];
+
+        let valores = [receita, he, dsr, encargos, taxi, resultado];
+        let textos = valores.map((v, index) => {
+            let valAbs = Math.abs(v).toLocaleString('pt-BR', {maximumFractionDigits: 0});
+            let textoFinal = "R$ " + valAbs;
+            
+            if (index >= 1 && index <= 4 && receita > 0) {
+                let pct = (Math.abs(v) / receita) * 100;
+                textoFinal += "<br><b>(" + pct.toFixed(1) + "%)</b>";
+            }
+            if (index === 5 && v < 0) {
+                textoFinal = "-R$ " + valAbs;
+            }
+            return textoFinal;
+        });
+
+        var data = [{
+            type: "waterfall",
+            orientation: "v",
+            measure: ["absolute", "relative", "relative", "relative", "relative", "total"],
+            x: ["Receita Global", "Hora Extra", "DSR", "Encargos", "Táxi", "Resultado Final"],
+            textposition: "outside",
+            y: [receita, -he, -dsr, -encargos, -taxi, 0], 
+            text: textos,
+            connector: { line: { color: "rgb(63, 63, 63)" } },
+            marker: { color: coresBarras }
+        }];
+
+        var layout = {
+            title: { text: "Tsumiki Horas Extras", font: {size: 14} },
+            autosize: true,
+            margin: { l: 20, r: 50, t: 30, b: 30 },
+            showlegend: false,
+            xaxis: { tickpad: 50 },
+            yaxis: { title: "R$", automargin: true },
+            plot_bgcolor: "rgba(0,0,0,0)",
+            paper_bgcolor: "rgba(0,0,0,0)",
+            font: { family: "Roboto, sans-serif" }
+        };
+        var config = { responsive: true, displayModeBar: false };
+        Plotly.newPlot('chart-waterfall', data, layout, config);
+    }
+
+    // --- LÓGICA DE SALVAR CENÁRIO (PDCA) ---
+    let modalCenario = null;
+
+    function abrirModalSalvar() {
+        if(simulacoesSalvas.length === 0) {
+            alert("Não há dados para salvar. Calcule e grave ao menos um setor no resumo.");
+            return;
+        }
+        document.getElementById('inputNomeCenario').value = ''; 
+        modalCenario = new bootstrap.Modal(document.getElementById('modalSalvarCenario'));
+        modalCenario.show();
+    }
+
+    function confirmarSalvarCenario() {
+        const nome = document.getElementById('inputNomeCenario').value.trim();
+        
+        if(!nome) {
+            alert("Por favor, digite um nome para o cenário.");
+            return;
+        }
+
+        const payload = {
+            nome: nome,
+            itens: simulacoesSalvas
+        };
+
+        fetch("{{ url_for('salvar_cenario_pdca') }}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.sucesso) {
+                alert("Cenário salvo com sucesso! Você poderá acompanhá-lo no módulo PDCA.");
+                modalCenario.hide();
+                simulacoesSalvas = [];
+                atualizarTabelaConsolidada();
+            } else {
+                alert("Erro ao salvar: " + data.erro);
+            }
+        })
+        .catch(error => {
+            console.error("Erro na requisição:", error);
+            alert("Ocorreu um erro de conexão ao tentar salvar.");
+        });
+    }
+</script>
+{% endblock %}

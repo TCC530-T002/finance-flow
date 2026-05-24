@@ -1,0 +1,27 @@
+# --- Bibliotecas do Firebase (Já estavam aqui) ---
+firebase-functions>=0.1.0
+firebase-admin>=6.2.0
+
+# --- Core do FinFlow ---
+Flask==3.0.0
+Flask-SQLAlchemy
+Flask-Login==0.6.3
+Flask-Migrate
+Flask-Babel
+pytz
+
+# --- Banco de Dados Nuvem (Supabase) ---
+sqlalchemy
+pg8000==1.30.5
+
+# --- Segurança e 2FA ---
+pyotp==2.9.0
+qrcode[pil]==7.4.2
+Flask-Limiter==3.5.0
+python-dotenv==1.0.0
+Werkzeug
+
+# --- Dados e Relatórios (Versões Livres) ---
+pandas
+openpyxl
+plotly

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid mt-4 px-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0 text-dark fw-bold" data-lang="orcado_real">Budget vs. Actual (Orçado x Real)</h2>
+        
+        <div class="d-flex align-items-center gap-2">
+            <label class="fw-bold text-muted small text-uppercase">Período de Análise:</label>
+            <form method="GET" action="{{ url_for('orcado_real') }}" id="filtroMes">
+                <select name="mes" class="form-select shadow-sm border-primary" onchange="this.form.submit()" style="width: 180px;">
+                    <option value="1" {{ 'selected' if mes_selecionado == '1' }}>Janeiro</option>
+                    <option value="2" {{ 'selected' if mes_selecionado == '2' }}>Fevereiro</option>
+                    <option value="3" {{ 'selected' if mes_selecionado == '3' }}>Março</option>
+                    <option value="4" {{ 'selected' if mes_selecionado == '4' }}>Abril</option>
+                    <option value="5" {{ 'selected' if mes_selecionado == '5' }}>Maio</option>
+                    <option value="6" {{ 'selected' if mes_selecionado == '6' }}>Junho</option>
+                    <option value="7" {{ 'selected' if mes_selecionado == '7' }}>Julho</option>
+                    <option value="8" {{ 'selected' if mes_selecionado == '8' }}>Agosto</option>
+                    <option value="9" {{ 'selected' if mes_selecionado == '9' }}>Setembro</option>
+                    <option value="10" {{ 'selected' if mes_selecionado == '10' }}>Outubro</option>
+                    <option value="11" {{ 'selected' if mes_selecionado == '11' }}>Novembro</option>
+                    <option value="12" {{ 'selected' if mes_selecionado == '12' }}>Dezembro</option>
+                </select>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0 table-responsive">
+            <table class="table table-bordered table-hover mb-0 text-center align-middle" style="font-size: 0.9rem;">
+                <thead class="text-white">
+                    <tr>
+                        <th rowspan="2" class="align-middle bg-light text-dark fw-bold" style="width: 15%;">UNIDADE</th>
+                        
+                        <th colspan="3" style="background-color: #005800; border-color: #005800; color: #ffffff;">BUDGET - {{ nome_mes | upper }}</th>
+                        
+                        <th colspan="3" style="background-color: #003278; border-color: #00327d; color:#ffffff;" >REAL - {{ nome_mes | upper }}</th>
+                        
+                        <th colspan="2" style="background-color: #808080; border-color: #666666; color:#ffffff;" >DIF. REAL - 2º BUDGET</th>
+                    </tr>
+                    <tr class="bg-light text-dark" style="font-size: 0.85rem;">
+                        <th>SALE (NET)</th>
+                        <th style="background-color: #e2efda;">GROSS PROFIT</th>
+                        <th style="background-color: #e2efda;">%</th>
+                        
+                        <th>SALE (NET)</th>
+                        <th style="background-color: #dbe5f1;">GROSS PROFIT</th>
+                        <th style="background-color: #dbe5f1;">%</th>
+                        
+                        <th>DIF. SALE</th>
+                        <th>DIF. PROFIT</th>
+                    </tr>
+                </thead>
+                <tbody class="text-end">
+                    {% for dado in dados_unidades %}
+                    <tr>
+                        <th class="text-start bg-light fw-bold text-dark">{{ dado.unidade }}</th>
+                        
+                        <td>{{ "{:,.0f}".format(dado.budget_sale).replace(',', '.') }}</td>
+                        <td style="background-color: #e2efda;">{{ "{:,.0f}".format(dado.budget_profit).replace(',', '.') }}</td>
+                        <td style="background-color: #e2efda;">{{ "{:.1f}%".format(dado.budget_perc).replace('.', ',') }}</td>
+                        
+                        <td>{{ "{:,.0f}".format(dado.real_sale).replace(',', '.') }}</td>
+                        <td style="background-color: #dbe5f1;">{{ "{:,.0f}".format(dado.real_profit).replace(',', '.') }}</td>
+                        <td style="background-color: #dbe5f1;">{{ "{:.1f}%".format(dado.real_perc).replace('.', ',') }}</td>
+                        
+                        <td class="fw-bold {{ 'text-danger' if dado.dif_sale < 0 else 'text-dark' }}">
+                            {{ "{:,.0f}".format(dado.dif_sale).replace(',', '.') }} 
+                            <span class="small ms-1">({{ "{:.1f}%".format(dado.dif_sale_perc).replace('.', ',') }})</span>
+                        </td>
+                        <td class="fw-bold {{ 'text-danger' if dado.dif_profit < 0 else 'text-dark' }}">
+                            {{ "{:,.0f}".format(dado.dif_profit).replace(',', '.') }} 
+                            <span class="small ms-1">({{ "{:.1f}%".format(dado.dif_profit_perc).replace('.', ',') }})</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+
+                    <tr class="fw-bold bg-light" style="border-top: 2px solid #dee2e6;">
+                        <th class="text-start text-uppercase text-dark">Total Gross</th>
+                        <td>{{ "{:,.0f}".format(totais.gross.budget_sale).replace(',', '.') }}</td>
+                        <td style="background-color: #e2efda;">{{ "{:,.0f}".format(totais.gross.budget_profit).replace(',', '.') }}</td>
+                        <td style="background-color: #e2efda;">{{ "{:.1f}%".format(totais.gross.budget_perc).replace('.', ',') }}</td>
+                        <td>{{ "{:,.0f}".format(totais.gross.real_sale).replace(',', '.') }}</td>
+                        <td style="background-color: #dbe5f1;">{{ "{:,.0f}".format(totais.gross.real_profit).replace(',', '.') }}</td>
+                        <td style="background-color: #dbe5f1;">{{ "{:.1f}%".format(totais.gross.real_perc).replace('.', ',') }}</td>
+                        <td class="{{ 'text-danger' if totais.gross.dif_sale < 0 else 'text-dark' }}">{{ "{:,.0f}".format(totais.gross.dif_sale).replace(',', '.') }}</td>
+                        <td class="{{ 'text-danger' if totais.gross.dif_profit < 0 else 'text-dark' }}">{{ "{:,.0f}".format(totais.gross.dif_profit).replace(',', '.') }}</td>
+                    </tr>
+                    
+                    <tr>
+                        <th class="text-start bg-light fw-bold text-dark">SG&A</th>
+                        <td>0</td>
+                        <td style="background-color: #e2efda;">{{ "{:,.0f}".format(totais.sga.budget_profit).replace(',', '.') }}</td>
+                        <td style="background-color: #e2efda;">{{ "{:.1f}%".format(totais.sga.budget_perc).replace('.', ',') }}</td>
+                        <td>0</td>
+                        <td style="background-color: #dbe5f1;">{{ "{:,.0f}".format(totais.sga.real_profit).replace(',', '.') }}</td>
+                        <td style="background-color: #dbe5f1;">{{ "{:.1f}%".format(totais.sga.real_perc).replace('.', ',') }}</td>
+                        <td class="text-dark">0</td>
+                        <td class="fw-bold {{ 'text-danger' if totais.sga.dif_profit < 0 else 'text-dark' }}">{{ "{:,.0f}".format(totais.sga.dif_profit).replace(',', '.') }}</td>
+                    </tr>
+
+                    <tr class="fw-bold bg-light" style="border-top: 2px solid #dee2e6;">
+                        <th class="text-start text-uppercase text-dark">Total ROS</th>
+                        <td>{{ "{:,.0f}".format(totais.ros.budget_sale).replace(',', '.') }}</td>
+                        <td style="background-color: #e2efda;">{{ "{:,.0f}".format(totais.ros.budget_profit).replace(',', '.') }}</td>
+                        <td style="background-color: #e2efda;">{{ "{:.1f}%".format(totais.ros.budget_perc).replace('.', ',') }}</td>
+                        <td>{{ "{:,.0f}".format(totais.ros.real_sale).replace(',', '.') }}</td>
+                        <td style="background-color: #dbe5f1;">{{ "{:,.0f}".format(totais.ros.real_profit).replace(',', '.') }}</td>
+                        <td style="background-color: #dbe5f1;">{{ "{:.1f}%".format(totais.ros.real_perc).replace('.', ',') }}</td>
+                        <td class="{{ 'text-danger' if totais.ros.dif_sale < 0 else 'text-dark' }}">{{ "{:,.0f}".format(totais.ros.dif_sale).replace(',', '.') }}</td>
+                        <td class="{{ 'text-danger' if totais.ros.dif_profit < 0 else 'text-dark' }}">{{ "{:,.0f}".format(totais.ros.dif_profit).replace(',', '.') }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,224 @@
+/* PADRÃO: MODO CLARO */
+:root {
+    --bg-external: #f0f2f5;
+    --bg-container: #ffffff;
+    --bg-brand: #f8f9fa;
+    --text-main: #1c1c1c;
+    --text-sub: #666;
+    --input-bg: #f0f2f5;
+    --input-border: #ddd;
+}
+
+/* ALTERNATIVO: MODO ESCURO */
+.dark-mode {
+    --bg-external: #000;
+    --bg-container: #1c1c1c;
+    --bg-brand: #0d0d0d;
+    --text-main: #fff;
+    --text-sub: #888;
+    --input-bg: #dbe4f3;
+    --input-border: transparent;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+body {
+    background-color: var(--bg-external);
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    transition: background-color 0.4s ease;
+}
+
+.login-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+}
+
+.login-container {
+    display: flex;
+    width: 1050px;
+    height: 650px;
+    background-color: var(--bg-container);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.1);
+    transition: all 0.4s ease;
+}
+
+/* Painel Esquerdo */
+.brand-panel {
+    flex: 1;
+    background-color: var(--bg-brand);
+    padding: 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: background-color 0.4s ease;
+}
+
+.brand-header {
+    color: #4caf50;
+    font-size: 28px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-main h1 {
+    color: var(--text-main);
+    font-size: 38px;
+    line-height: 1.2;
+    margin-bottom: 30px;
+}
+
+.brand-visual svg {
+    width: 250px;
+    height: auto;
+    filter: drop-shadow(0 0 10px rgba(76, 175, 80, 0.2));
+}
+
+.brand-footer {
+    color: var(--text-sub);
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Painel Direito */
+.form-panel {
+    flex: 1;
+    background-color: var(--bg-container);
+    padding: 60px;
+    display: flex;
+    flex-direction: column;
+    transition: background-color 0.4s ease;
+}
+
+.form-top {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.theme-switch {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text-sub);
+    cursor: pointer;
+}
+
+.switch-bar {
+    width: 44px;
+    height: 22px;
+    background: #ccc;
+    border-radius: 20px;
+    position: relative;
+    transition: background 0.3s;
+}
+
+.dark-mode .switch-bar {
+    background: #333;
+}
+
+.switch-circle {
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    position: absolute;
+    left: 3px; /* Começa na esquerda (Light) */
+    top: 3px;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+/* Move a bolinha para a direita no modo escuro */
+.dark-mode .switch-circle {
+    left: 25px;
+    background: #4caf50;
+}
+
+.form-container {
+    margin: auto 0;
+}
+
+.form-container h2 {
+    color: var(--text-main);
+    font-size: 32px;
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.form-container p {
+    color: var(--text-sub);
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+/* Estilo dos Inputs */
+.input-group {
+    position: relative;
+    margin-bottom: 25px;
+}
+
+.input-group i {
+    position: absolute;
+    left: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #999;
+}
+
+.input-group input {
+    width: 100%;
+    padding: 18px 18px 18px 55px;
+    background-color: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 12px;
+    font-size: 16px;
+    outline: none;
+    color: #333;
+    transition: all 0.3s;
+}
+
+.forgot-link {
+    text-align: right;
+    margin-bottom: 40px;
+}
+
+.forgot-link a {
+    color: #4caf50;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.btn-entrar {
+    width: 100%;
+    padding: 20px;
+    background-color: #4caf50;
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-entrar:hover {
+    background-color: #45a049;
+    box-shadow: 0 10px 25px rgba(76, 175, 80, 0.2);
+}

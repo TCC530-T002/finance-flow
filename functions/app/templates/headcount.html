@@ -1,0 +1,241 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+
+<div class="container-fluid px-4 py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-dark mb-0"><i class="bi bi-people-fill me-2 text-primary"></i><span data-lang="gestaopessoas">Gestão de Pessoas</span></h2>
+            <p class="text-muted mb-0"data>Monitoramento de Orçado vs. Real (Yojitsu Kanri)</p>
+        </div>
+        {% if current_user.tem_permissao('ADMIN_HEADCOUNT') or current_user.tem_permissao('ADMIN') %}
+        <div>
+            <a href="{{ url_for('headcount_admin') }}" class="btn btn-sm btn-outline-secondary fw-bold shadow-sm">
+                <i class="bi bi-gear-fill me-1"></i>Gerenciar Bases de Dados
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4 border-start border-4 border-primary">
+        <div class="card-body p-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-muted mb-1">Analisar Unidade</label>
+                    <select class="form-select" id="filtroUnidade">
+                        <option value="">Todas as Unidades (Brasil)</option>
+                        <option value="Sumaré">Sumaré</option>
+                        <option value="Jaboatão">Jaboatão</option>
+                        <option value="Manaus">Manaus</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-muted mb-1">Analisar Mês</label>
+                    <select class="form-select" id="filtroMes">
+                        <option value="">Selecione...</option>
+                        <option value="abr">Abril (Início do KI)</option>
+                        <option value="mai">Maio</option>
+                        <option value="jun">Junho</option>
+                        <option value="jul">Julho</option>
+                        <option value="ago">Agosto</option>
+                        <option value="set">Setembro (Fechamento 1º Semestre)</option>
+                        <option value="out">Outubro</option>
+                        <option value="nov">Novembro</option>
+                        <option value="dez">Dezembro</option>
+                        <option value="jan">Janeiro</option>
+                        <option value="fev">Fevereiro</option>
+                        <option value="mar">Março (Fechamento do KI)</option>
+                        
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="button" class="btn btn-primary w-100 fw-bold" onclick="carregarAnaliseCompleta()">
+                        <i class="bi bi-bar-chart-fill me-2"></i>Gerar Análise
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="mensagem-inicial" class="text-center py-5">
+        <i class="bi bi-bar-chart text-muted" style="font-size: 3rem; opacity: 0.3;"></i>
+        <h5 class="text-muted mt-3">Selecione os filtros acima e clique em "Gerar Análise"</h5>
+    </div>
+
+    <div class="row g-4 mb-4" id="area-dashboard" style="display: none;">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center d-flex flex-column justify-content-center">
+                    <h6 class="text-uppercase fw-bold text-muted mb-3">Headcount Total</h6>
+                    <div class="row mb-3">
+                        <div class="col-6 border-end">
+                            <small class="text-muted d-block fw-bold">ORÇADO</small>
+                            <h3 class="fw-bold text-secondary mb-0" id="kpi-orcado">0</h3>
+                        </div>
+                        <div class="col-6">
+                            <small class="text-muted d-block fw-bold">REAL</small>
+                            <h3 class="fw-bold text-dark mb-0" id="kpi-real">0</h3>
+                        </div>
+                    </div>
+                    <div class="mt-2 pt-3 border-top">
+                        <span class="text-muted small">Variação:</span>
+                        <span id="kpi-badge" class="badge rounded-pill fs-6 ms-2">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-bold py-3"><i class="bi bi-clock-history me-2 text-primary"></i>Por Turno</div>
+                <div class="card-body p-2"><div id="chart-turno" style="height: 250px;"></div></div>
+            </div>
+        </div>
+
+        <div class="col-md-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-bold py-3"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Por Segmento</div>
+                <div class="card-body p-2"><div id="chart-segmento" style="height: 250px;"></div></div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white fw-bold py-3"><i class="bi bi-diagram-3-fill me-2 text-primary"></i>Por Setor / Centro de Custo</div>
+                <div class="card-body p-2"><div id="chart-setor" style="height: 350px;"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4" id="area-extrato" style="display: none;">
+        <div class="card-header bg-white fw-bold py-3 d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-table me-2 text-secondary"></i>Extrato Analítico</span>
+            <span class="badge bg-primary rounded-pill" id="badgeTotalRegistros">0 registros listados</span>
+        </div>
+        <div class="card-body bg-light p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="col-md-3">
+                    <select class="form-select form-select-sm" id="filtroCenarioTabela" onchange="carregarExtrato()">
+                        <option value="">Exibir Tudo (Orçado e Real)</option>
+                        <option value="Orçado">Apenas Orçado</option>
+                        <option value="Real">Apenas Real</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-responsive bg-white border rounded" style="max-height: 400px; overflow-y: auto;">
+                <table class="table table-sm table-hover table-striped mb-0 text-nowrap" style="font-size: 0.85rem;">
+                    <thead class="table-light sticky-top text-uppercase" style="z-index: 1;">
+                        <tr>
+                            <th class="ps-3">Cenário</th>
+                            <th>Matrícula</th>
+                            <th>Nome Completo</th>
+                            <th>Cargo</th>
+                            <th>Setor</th>
+                            <th>Turno</th>
+                            <th>Segmento</th>
+                            <th>C. Custo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-extrato-body">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const layoutConfig = { font: { family: "Roboto, sans-serif" }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", margin: { t: 20, b: 30, l: 30, r: 20 }, barmode: 'group', legend: { orientation: 'h', y: -0.2, x: 0.5, xanchor: 'center' } };
+    const configPlotly = { responsive: true, displayModeBar: false };
+
+    function carregarAnaliseCompleta() {
+        document.getElementById('mensagem-inicial').style.display = 'none';
+        carregarDashboard();
+        carregarExtrato();
+    }
+
+    function carregarDashboard() {
+        const unidade = document.getElementById('filtroUnidade').value;
+        const mes = document.getElementById('filtroMes').value;
+        const params = new URLSearchParams({ unidade, mes });
+
+        fetch(`/api/dashboard_headcount?${params}`)
+            .then(res => res.json())
+            .then(data => {
+                if(data.sucesso) {
+                    document.getElementById('area-dashboard').style.display = 'flex';
+                    
+                    const valOrc = data.kpis['Orçado'] || 0;
+                    const valReal = data.kpis['Real'] || 0;
+                    const diff = valReal - valOrc;
+                    
+                    document.getElementById('kpi-orcado').innerText = valOrc;
+                    document.getElementById('kpi-real').innerText = valReal;
+                    
+                    const elBadge = document.getElementById('kpi-badge');
+                    if (diff > 0) { elBadge.innerText = `+${diff} (Acima)`; elBadge.className = "badge bg-danger rounded-pill fs-6 ms-2"; } 
+                    else if (diff < 0) { elBadge.innerText = `${diff} (Abaixo)`; elBadge.className = "badge bg-success rounded-pill fs-6 ms-2"; } 
+                    else { elBadge.innerText = "Empate"; elBadge.className = "badge bg-secondary rounded-pill fs-6 ms-2"; }
+
+                    function criarTracos(dicionario) {
+                        let chaves = Object.keys(dicionario);
+                        let yOrc = chaves.map(k => dicionario[k]['Orçado'] || 0);
+                        let yReal = chaves.map(k => dicionario[k]['Real'] || 0);
+                        return [
+                            { x: chaves, y: yOrc, name: 'Orçado', type: 'bar', marker: { color: '#6c757d' }, text: yOrc, textposition: 'auto' },
+                            { x: chaves, y: yReal, name: 'Real', type: 'bar', marker: { color: '#0d6efd' }, text: yReal, textposition: 'auto' }
+                        ];
+                    }
+
+                    Plotly.newPlot('chart-turno', criarTracos(data.turnos), layoutConfig, configPlotly);
+                    Plotly.newPlot('chart-segmento', criarTracos(data.segmentos), layoutConfig, configPlotly);
+                    let layoutSetores = { ...layoutConfig, margin: { t: 10, b: 60, l: 30, r: 20 }, xaxis: { tickangle: -45 } };
+                    Plotly.newPlot('chart-setor', criarTracos(data.setores), layoutSetores, configPlotly);
+                }
+            });
+    }
+
+    function carregarExtrato() {
+        const unidade = document.getElementById('filtroUnidade').value;
+        const mes = document.getElementById('filtroMes').value;
+        const cenario = document.getElementById('filtroCenarioTabela').value;
+        const tbody = document.getElementById('tabela-extrato-body');
+        const badgeTotal = document.getElementById('badgeTotalRegistros');
+
+        document.getElementById('area-extrato').style.display = 'block';
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span> Buscando dados...</td></tr>';
+
+        const params = new URLSearchParams({ unidade, mes, cenario });
+
+        fetch(`/api/extrato_headcount?${params}`)
+            .then(response => response.json())
+            .then(data => {
+                tbody.innerHTML = ''; 
+                badgeTotal.innerText = `${data.total} registros listados`;
+
+                if (data.dados.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Nenhum registro encontrado.</td></tr>';
+                    return;
+                }
+
+                data.dados.forEach(func => {
+                    const corCen = (func.cenario === 'Orçado') ? 'bg-secondary' : 'bg-primary';
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="ps-3"><span class="badge ${corCen}">${func.cenario || '-'}</span></td>
+                        <td class="fw-bold text-muted">${func.matricula}</td>
+                        <td class="fw-bold text-dark">${func.nome}</td>
+                        <td>${func.cargo}</td>
+                        <td>${func.setor}</td>
+                        <td><span class="badge bg-light text-dark border">${func.turno}</span></td>
+                        <td>${func.segmento}</td>
+                        <td><small class="text-muted">${func.centro_custo}</small></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+    }
+</script>
+{% endblock %}

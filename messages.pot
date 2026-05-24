@@ -1,0 +1,79 @@
+# Translations template for PROJECT.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-04-27 17:09-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: app/templates/executivo.html:8
+msgid "Bridge Analysis"
+msgstr "差異分析 (BRIDGE)"
+
+#: app/templates/executivo.html:11
+msgid "Análise detalhada de desvios entre Orçado x Real -"
+msgstr "予実差異の詳細分析"
+
+#: app/templates/executivo.html:20
+msgid "ACUMULADO KI (TOTAL)"
+msgstr "累計 KI (合計)"
+
+#: app/templates/executivo.html:24
+msgid "ABR (Início KI)"
+msgstr "4月"
+
+#: app/templates/executivo.html:25
+msgid "MAI"
+msgstr "5月"
+
+#: app/templates/executivo.html:26
+msgid "JUN"
+msgstr "6月"
+
+#: app/templates/executivo.html:27
+msgid "JUL"
+msgstr "7月"
+
+#: app/templates/executivo.html:28
+msgid "AGO"
+msgstr "8月"
+
+#: app/templates/executivo.html:29
+msgid "SET (Fechamento H1)"
+msgstr "9月"
+
+#: app/templates/executivo.html:30
+msgid "OUT"
+msgstr "10月"
+
+#: app/templates/executivo.html:31
+msgid "NOV"
+msgstr "11月"
+
+#: app/templates/executivo.html:32
+msgid "DEZ"
+msgstr "12月"
+
+#: app/templates/executivo.html:33
+msgid "JAN"
+msgstr "1月"
+
+#: app/templates/executivo.html:34
+msgid "FEV"
+msgstr "2月"
+
+#: app/templates/executivo.html:35
+msgid "MAR (Fechamento KI)"
+msgstr "3月"
+

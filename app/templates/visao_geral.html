@@ -1,0 +1,254 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+<div class="container-fluid px-4 py-4">
+
+    <div class="row align-items-center mb-4">
+        <div class="col-md-6" style="cursor: pointer;" onclick="updateDashboard('Total')">
+            <h2 class="fw-bold text-dark mb-0" data-lang="visao_executiva">Visão Executiva Nacional</h2>
+            <p class="text-muted mb-0"><span id="lbl-contexto">Monitoramento consolidado (Brasil)</span></p>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card bg-dark text-white border-0 shadow-sm" style="cursor: pointer;" onclick="updateDashboard('Total')" title="Clique para ver o Total Brasil">
+                <div class="card-body p-3 d-flex justify-content-around align-items-center">
+                    <div class="text-center border-end border-secondary pe-4 w-50">
+                        <small class="text-uppercase text-secondary fw-bold" style="font-size: 0.9rem;" data-lang="faturamento_br">Faturamento Brasil</small>
+                        <h3 class="fw-bold mb-0">R$ {{ "{:,.0f}".format(total_fat).replace(',','.') }}</h3>
+                    </div>
+                    <div class="text-center ps-4 w-50">
+                        <small class="text-uppercase text-secondary fw-bold" style="font-size: 0.9rem;" data-lang="lucro_bruto_br">Lucro Bruto Brasil</small>
+                        <div class="d-flex align-items-center justify-content-center">
+                            <h3 class="fw-bold mb-0">R$ {{ "{:,.0f}".format(total_gross).replace(',','.') }}</h3>
+                            {% set margem_br = (total_gross / total_fat * 100) if total_fat else 0 %}
+                            <span class="badge bg-success bg-opacity-1 text-white rounded-pill small">
+                                {{ "{:.1f}%".format(margem_br) }}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="ps-3 text-secondary opacity-50"><i class="bi bi-globe-americas fs-1"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-5">
+        <div class="col-lg-3">
+            <h6 class="text-uppercase text-muted fw-bold small mb-3 ps-1" data-lang="detalhe_unidade">Detalhe por Unidade</h6>
+            
+            <div class="d-flex flex-column gap-3">
+                {% for unidade_nome, vals in kpis.items() %}
+                <div class="card border-0 shadow-sm border-start border-4 border-primary transition-hover" style="cursor: pointer;" onclick="updateDashboard('{{ unidade_nome }}')">
+                    <div class="card-body py-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold text-dark mb-0">{{ unidade_nome }}</h6>
+                            <i class="bi bi-geo-alt-fill text-primary"></i>
+                        </div>
+                        <div class="mb-1">
+                            <small class="text-muted d-block" style="font-size: 0.7rem;" data-lang="faturamento">FATURAMENTO NET</small>
+                            <span class="fw-bold text-dark">R$ {{ "{:,.0f}".format(vals.fat).replace(',','.') }}</span>
+                        </div>
+                        <div>
+                            <small class="text-muted d-block" style="font-size: 0.7rem;" data-lang="lucro_bruto">LUCRO BRUTO</small>
+                            <span class="fw-bold text-success">R$ {{ "{:,.0f}".format(vals.gross).replace(',','.') }}</span>
+                            {% set mg = (vals.gross / vals.fat * 100) if vals.fat else 0 %}
+                            <small class="text-muted ms-1">({{ "{:.1f}%".format(mg) }})</small>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="col-lg-9">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-0 position-relative rounded overflow-hidden" style="min-height: 400px;">
+                    <div id="mapaBrazil" style="width: 100%; height: 100%; min-height: 400px;"></div>
+                    
+                    <button class="btn btn-light btn-sm shadow position-absolute top-0 end-0 m-3" onclick="updateDashboard('Total')" style="z-index: 999;">
+                        <i class="bi bi-arrows-fullscreen me-1"></i> Brasil
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center mb-3">
+        <h5 class="fw-bold text-dark mb-0">
+            <i class="bi bi-speedometer2 me-2 text-primary"></i>
+            <span data-lang="variacoes_orc">Variações vs. Orçamento (YTD)</span>: 
+            <span id="titulo-variavel" class="text-primary fw-bold ms-2">BRASIL</span>
+        </h5>
+        <div class="ms-3 border-bottom flex-grow-1"></div>
+    </div>
+    
+    {% set d_init = cards_data['Total'] %}
+    
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-5 g-3 mb-5">
+        
+        <div class="col">
+            <div class="card border-0 shadow-sm h-100">
+                <div id="card-border-15" class="card-body p-3 text-center border-bottom border-4 {{ 'border-success' if d_init['15'].diff >= 0 else 'border-danger' }}">
+                    <div class="text-muted small fw-bold text-uppercase mb-2" data-lang="faturamento">Faturamento</div>
+                    <h5 id="val-15" class="fw-bold mb-1 {{ 'text-success' if d_init['15'].diff >= 0 else 'text-danger' }}">
+                        R$ {{ "{:+,.0f}".format(d_init['15'].diff).replace(',', '.') }}
+                    </h5>
+                    <span id="badge-15" class="badge {{ 'bg-success' if d_init['15'].diff >= 0 else 'bg-danger' }} bg-opacity-10 {{ 'text-success' if d_init['15'].diff >= 0 else 'text-danger' }} rounded-pill">
+                        {{ "{:+,.1f}%".format(d_init['15'].pct) }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card border-0 shadow-sm h-100">
+                <div id="card-border-20" class="card-body p-3 text-center border-bottom border-4 {{ 'border-success' if d_init['20'].diff <= 0 else 'border-danger' }}">
+                    <div class="text-muted small fw-bold text-uppercase mb-2" data-lang="desp_var">Desp. Variáveis</div>
+                    <h5 id="val-20" class="fw-bold mb-1 {{ 'text-success' if d_init['20'].diff <= 0 else 'text-danger' }}">
+                        R$ {{ "{:+,.0f}".format(d_init['20'].diff).replace(',', '.') }}
+                    </h5>
+                    <span id="badge-20" class="badge {{ 'bg-success' if d_init['20'].diff <= 0 else 'bg-danger' }} bg-opacity-10 {{ 'text-success' if d_init['20'].diff <= 0 else 'text-danger' }} rounded-pill">
+                        {{ "{:+,.1f}%".format(d_init['20'].pct) }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card border-0 shadow-sm h-100">
+                <div id="card-border-30.02" class="card-body p-3 text-center border-bottom border-4 {{ 'border-success' if d_init['30.02'].diff <= 0 else 'border-danger' }}">
+                    <div class="text-muted small fw-bold text-uppercase mb-2" data-lang="imobilizado">Imobilizado</div>
+                    <h5 id="val-30.02" class="fw-bold mb-1 {{ 'text-success' if d_init['30.02'].diff <= 0 else 'text-danger' }}">
+                        R$ {{ "{:+,.0f}".format(d_init['30.02'].diff).replace(',', '.') }}
+                    </h5>
+                    <span id="badge-30.02" class="badge {{ 'bg-success' if d_init['30.02'].diff <= 0 else 'bg-danger' }} bg-opacity-10 {{ 'text-success' if d_init['30.02'].diff <= 0 else 'text-danger' }} rounded-pill">
+                        {{ "{:+,.1f}%".format(d_init['30.02'].pct) }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card border-0 shadow-sm h-100">
+                <div id="card-border-30.01" class="card-body p-3 text-center border-bottom border-4 {{ 'border-success' if d_init['30.01'].diff <= 0 else 'border-danger' }}">
+                    <div class="text-muted small fw-bold text-uppercase mb-2" data-lang="mao_obra">Mão de Obra</div>
+                    <h5 id="val-30.01" class="fw-bold mb-1 {{ 'text-success' if d_init['30.01'].diff <= 0 else 'text-danger' }}">
+                        R$ {{ "{:+,.0f}".format(d_init['30.01'].diff).replace(',', '.') }}
+                    </h5>
+                    <span id="badge-30.01" class="badge {{ 'bg-success' if d_init['30.01'].diff <= 0 else 'bg-danger' }} bg-opacity-10 {{ 'text-success' if d_init['30.01'].diff <= 0 else 'text-danger' }} rounded-pill">
+                        {{ "{:+,.1f}%".format(d_init['30.01'].pct) }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card border-0 shadow-sm h-100">
+                <div id="card-border-30.03" class="card-body p-3 text-center border-bottom border-4 {{ 'border-success' if d_init['30.03'].diff <= 0 else 'border-danger' }}">
+                    <div class="text-muted small fw-bold text-uppercase mb-2" data-lang="indiretas">Desp. Indiretas</div>
+                    <h5 id="val-30.03" class="fw-bold mb-1 {{ 'text-success' if d_init['30.03'].diff <= 0 else 'text-danger' }}">
+                        R$ {{ "{:+,.0f}".format(d_init['30.03'].diff).replace(',', '.') }}
+                    </h5>
+                    <span id="badge-30.03" class="badge {{ 'bg-success' if d_init['30.03'].diff <= 0 else 'bg-danger' }} bg-opacity-10 {{ 'text-success' if d_init['30.03'].diff <= 0 else 'text-danger' }} rounded-pill">
+                        {{ "{:+,.1f}%".format(d_init['30.03'].pct) }}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .transition-hover { transition: transform 0.2s; }
+    .transition-hover:hover { transform: translateX(5px); background-color: #f8f9fa; }
+</style>
+
+<script>
+    // Converte o Dicionário Python para Objeto JS
+    const allCardsData = {{ cards_data | tojson }};
+</script>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+    var map = L.map('mapaBrazil').setView([-14.235, -51.925], 4);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; CARTO',
+        subdomains: 'abcd', maxZoom: 19
+    }).addTo(map);
+
+    var locations = {
+        'Manaus': { lat: -3.1190, lng: -60.0217 },
+        'Jaboatão': { lat: -8.1098, lng: -35.0157 },
+        'Sumaré': { lat: -22.8205, lng: -47.2656 }
+    };
+    for (var key in locations) {
+        L.marker([locations[key].lat, locations[key].lng]).addTo(map).bindPopup('<b>' + key + '</b><br>Operação Ativa');
+    }
+
+    // --- FUNÇÃO PRINCIPAL DE INTERATIVIDADE ---
+    function updateDashboard(unitName) {
+        // 1. Atualiza Mapa
+        if (unitName === 'Total') {
+            map.flyTo([-14.235, -51.925], 4, { animate: true, duration: 1.5 });
+            document.getElementById('lbl-contexto').innerText = "Monitoramento consolidado (Brasil)";
+            document.getElementById('titulo-variavel').innerText = "BRASIL";
+        } else {
+            if (locations[unitName]) map.flyTo([locations[unitName].lat, locations[unitName].lng], 10, { animate: true, duration: 1.5 });
+            document.getElementById('lbl-contexto').innerText = "Detalhes da unidade: " + unitName;
+            document.getElementById('titulo-variavel').innerText = unitName.toUpperCase();
+        }
+
+        // 2. Atualiza os Cards Inferiores com JS
+        const data = allCardsData[unitName]; 
+        if (!data) return;
+
+        // --- ATUALIZAÇÃO DOS CÓDIGOS NO JAVASCRIPT ---
+        const items = [
+            { code: '15', isRevenue: true },      // Faturamento (mantido)
+            { code: '20', isRevenue: false },     // Desp. Variáveis (NOVO)
+            { code: '30.02', isRevenue: false },  // Imobilizado (NOVO)
+            { code: '30.01', isRevenue: false },  // Mão de Obra (NOVO)
+            { code: '30.03', isRevenue: false }   // Desp. Indiretas (NOVO)
+        ];
+
+        items.forEach(item => {
+            const d = data[item.code] || {diff:0, pct:0};
+            const diff = d.diff;
+            const pct = d.pct;
+            
+            // Lógica de Cor
+            let isGood = item.isRevenue ? (diff >= 0) : (diff <= 0);
+
+            const colorClass = isGood ? 'text-success' : 'text-danger';
+            const borderClass = isGood ? 'border-success' : 'border-danger';
+            const badgeBg = isGood ? 'bg-success' : 'bg-danger';
+
+            // Seleciona Elementos usando os novos IDs
+            const elVal = document.getElementById('val-' + item.code);
+            const elBadge = document.getElementById('badge-' + item.code);
+            const elBorder = document.getElementById('card-border-' + item.code);
+
+            if(elVal && elBadge && elBorder) {
+                // Atualiza Texto Valor
+                let signal = diff >= 0 ? '+' : '-';
+                let absVal = Math.abs(diff);
+                let formattedVal = absVal.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+                elVal.innerText = `R$ ${signal}${formattedVal}`;
+
+                // Atualiza Texto Porcentagem
+                let formattedPct = (pct >= 0 ? '+' : '') + pct.toFixed(1).replace('.', ',') + '%';
+                elBadge.innerText = formattedPct;
+
+                // Atualiza Cores
+                elVal.className = `fw-bold mb-1 ${colorClass}`;
+                elBadge.className = `badge ${badgeBg} bg-opacity-10 ${colorClass} rounded-pill`;
+                
+                elBorder.classList.remove('border-success', 'border-danger');
+                elBorder.classList.add(borderClass);
+            }
+        });
+    }
+</script>
+{% endblock %}
